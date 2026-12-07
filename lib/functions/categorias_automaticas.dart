@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-import 'package:memora/main.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CategoriasAutomaticas {
@@ -1201,7 +1199,7 @@ class CategoriasAutomaticas {
 
     final response = await supabase
     .from('categories')
-    .select('name, icon, home_position')
+    .select('id, name, icon, home_position')
     .eq('user_id', userId)
     .eq('show_on_home', true)
     .order('home_position');
@@ -1210,6 +1208,7 @@ class CategoriasAutomaticas {
   }
 
   static Future<List<Map<String, dynamic>>> lerTodasCategorias(String userId) async {
+    final supabase = Supabase.instance.client;
     final response = await supabase
     .from('categories')
     .select('id, name')

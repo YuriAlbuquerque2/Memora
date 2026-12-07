@@ -1,35 +1,85 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:memora/cadastro.dart';
-import 'package:memora/telainicial.dart';
+import 'package:memora/screens/cadastro.dart';
+import 'package:memora/screens/telainicial.dart';
+import 'package:memora/services/notificacao_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Supabase.initialize( // inicialização do banco de dados
+  await Supabase.initialize(
     url: 'https://yseqvbbrcihjxlgwdhsw.supabase.co',
     publishableKey: 'sb_publishable_1hHOXT3DbrfqJoWVhYumCA_sCeNOrx_',
   );
 
-  runApp(const MyApp());
+  await NotificacaoService.inicializar();
+  await NotificacaoService.solicitarPermissao();
+
+  // Recupera a preferência de tema salva no dispositivo.
+  final preferencias = await SharedPreferences.getInstance();
+
+  final temaSalvo = preferencias.getString('tema');
+
+  ThemeMode temaInicial = ThemeMode.system;
+
+  if (temaSalvo == 'light') {
+    temaInicial = ThemeMode.light;
+  } else if (temaSalvo == 'dark') {
+    temaInicial = ThemeMode.dark;
+  }
+
+  runApp(MyApp(temaInicial: temaInicial));
 }
 
 final supabase = Supabase.instance.client; // variável de usuário do banco
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  final ThemeMode temaInicial;
+
+  const MyApp({
+    super.key,
+    required this.temaInicial,
+  });
 
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
   class _MyAppState extends State<MyApp> {
-    ThemeMode _temaAtual = ThemeMode.system;
+    late ThemeMode _temaAtual;
+
+    @override
+    void initState() {
+      super.initState();
+      _temaAtual = widget.temaInicial;
+    }
 
   // Função para mudar o tema de qualquer lugar do app
   void alterarTema(ThemeMode novoTema) {
     setState(() {
       _temaAtual = novoTema;
+    });
+
+    // Salva a preferência no dispositivo.
+    SharedPreferences.getInstance().then((preferencias) {
+      String valor;
+
+      switch (novoTema) {
+        case ThemeMode.light:
+          valor = 'light';
+          break;
+
+        case ThemeMode.dark:
+          valor = 'dark';
+          break;
+
+        case ThemeMode.system:
+          valor = 'system';
+          break;
+      }
+
+      preferencias.setString('tema', valor);
     });
   }
 
@@ -278,7 +328,9 @@ class _TelaLoginState extends State<TelaLogin> {
                         await supabase.auth.signInWithPassword(
                           email: emailController.text.trim(),
                           password: senhaController.text,
+                          
                         );
+
                         Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => TelaInicial(temaSelecionado: widget.temaSelecionado, aoMudarTema: widget.aoMudarTema)));
                       } catch (e) {
 
@@ -328,14 +380,14 @@ class _TelaLoginState extends State<TelaLogin> {
                         ),
                       ),
 
-                      Text(
-                        textAlign: TextAlign.justify,
-                        "Crie agora!",
-                        style: TextStyle(
-                          fontSize: 18,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
+                      // Text(
+                      //   textAlign: TextAlign.justify,
+                      //   "Crie agora!",
+                      //   style: TextStyle(
+                      //     fontSize: 18,
+                      //     decoration: TextDecoration.underline,
+                      //   ),
+                      // ),
                     ],
                   ),
 

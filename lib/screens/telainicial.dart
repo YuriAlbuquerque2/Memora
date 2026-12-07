@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:memora/functions/categoriasAutomaticas.dart';
+import 'package:memora/functions/categorias_automaticas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:memora/main.dart';
-import 'package:memora/registro.dart';
+import 'package:memora/screens/categorias/todas_categorias.dart';
+import 'package:memora/screens/registro/registro.dart';
+import 'package:memora/screens/categorias/registros_categoria.dart';
+import 'package:memora/screens/registro/todos_registros.dart';
+import 'package:memora/screens/configuracoes/configuracoes.dart';
 
 class TelaInicial extends StatefulWidget {
   final ThemeMode temaSelecionado;
@@ -67,17 +70,31 @@ class _TelaInicial extends State<TelaInicial> {
     .order('updated_at', ascending: false)
     .limit(2);
 
+    if (!mounted) return;
+
     setState(() {
       memorias = List<Map<String, dynamic>>.from(registrosRecentes);
     });
   }
 
+  
   Widget categoriaBotao(Map<String, dynamic> categoria) {
     return SizedBox(
       height: 55,
       child: OutlinedButton(
-        onPressed: () {
-          // abrir categoria
+        onPressed: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => RegistrosCategoria(
+                categoria: categoria,
+                temaSelecionado: widget.temaSelecionado,
+                aoMudarTema: widget.aoMudarTema,
+              ),
+            ),
+          );
+
+          await carregarMemorias();
         },
         style: OutlinedButton.styleFrom(
           shape: RoundedRectangleBorder(
@@ -94,13 +111,15 @@ class _TelaInicial extends State<TelaInicial> {
               ),
               size: 25,
             ),
-
             const SizedBox(width: 8),
-
-            Text(
-              categoria['name'].toString(),
-              style: const TextStyle(
-                fontSize: 25,
+            Flexible(
+              child: Text(
+                categoria['name'].toString(),
+                style: const TextStyle(
+                  fontSize: 25,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
@@ -232,7 +251,15 @@ class _TelaInicial extends State<TelaInicial> {
 
           IconButton(
             onPressed: () {
-              // Navigator.push(context, MaterialPageRoute(builder: (context) => TelaConfiguracoes(temaSelecionado: widget.temaSelecionado, aoMudarTema: widget.aoMudarTema)));
+              Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => Configuracoes(
+        temaSelecionado: widget.temaSelecionado,
+        aoMudarTema: widget.aoMudarTema,
+      ),
+    ),
+  );
             },
 
             color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -262,16 +289,12 @@ class _TelaInicial extends State<TelaInicial> {
                 ),
               ),
 
-              Padding(
-                padding: EdgeInsets.only(top: 125),
-
-                child: SizedBox(
-                  width: double.infinity,
-
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 15.0),
+              Positioned.fill(
+                child: Padding(
+                padding: EdgeInsets.only(top: 125, bottom: 140),
 
                     child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 15),
                       
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,7 +416,14 @@ class _TelaInicial extends State<TelaInicial> {
 
                             child: OutlinedButton(
                               onPressed: () async {
-
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => TodasCategorias(
+                                      temaSelecionado: widget.temaSelecionado, 
+                                      aoMudarTema: widget.aoMudarTema),
+                                  ),
+                                );
                               },
 
                               style: OutlinedButton.styleFrom(
@@ -451,170 +481,194 @@ class _TelaInicial extends State<TelaInicial> {
                               (memoria) {
                                 final categoria = memoria['categories'];
 
-                                return SizedBox(
-                                  width: double.infinity,
-                                  height: 70,
-                                  child: OutlinedButton(
-                                    onPressed: () async {
-                                      await Navigator.push(context, MaterialPageRoute(builder: (context) => TelaRegistro(temaSelecionado: widget.temaSelecionado, aoMudarTema: widget.aoMudarTema, memoryId: memoria['id'])));
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    height: 70,
+                                    child: OutlinedButton(
+                                      onPressed: () async {
+                                        await Navigator.push(context, MaterialPageRoute(builder: (context) => TelaRegistro(temaSelecionado: widget.temaSelecionado, aoMudarTema: widget.aoMudarTema, memoryId: memoria['id'])));
 
-                                      await carregarMemorias();
-                                    },
+                                        await carregarMemorias();
+                                      },
 
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
                                       ),
-                                    ),
 
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
 
-                                      children: [
-                                        
+                                        children: [
+                                          
 
-                                        Row(
-                                          mainAxisAlignment: MainAxisAlignment.start,
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.start,
 
-                                          children: [
+                                            children: [
 
-                                            Icon(
-                                              getCategoryIcon(categoria['icon']),
-                                              size: 25,
-                                            ),
-
-                                            SizedBox(
-                                              width: 12,
-                                            ),
-
-                                            Text(
-                                              memoria['content'],
-                                              style: TextStyle(
-                                                fontSize: 20,
+                                              Icon(
+                                                getCategoryIcon(categoria['icon']),
+                                                size: 25,
                                               ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ],
-                                        ),
-                                        Text(
-                                          '${categoria['name']} · ${formatarData(memoria['updated_at'])}',
-                                          style: const TextStyle(
-                                            fontSize: 20,
+
+                                              SizedBox(
+                                                width: 12,
+                                              ),
+
+                                              Text(
+                                                memoria['content'],
+                                                style: TextStyle(
+                                                  fontSize: 20,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                      ],
+                                          Text(
+                                            '${categoria['name']} · ${formatarData(memoria['updated_at'])}',
+                                            style: const TextStyle(
+                                              fontSize: 20,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 );
                               }
                             ),
-
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: SafeArea(
-                                child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: OutlinedButton(
-                                          onPressed: () async {
-                                            await Navigator.push(context, MaterialPageRoute(builder: (context) => TelaRegistro(temaSelecionado: widget.temaSelecionado, aoMudarTema: widget.aoMudarTema)));
-
-                                            await carregarMemorias();
-                                          },
-
-                                          style: OutlinedButton.styleFrom(
-                                            iconColor: Theme.of(context).textTheme.bodyLarge?.color,
-                                            iconSize: 50,
-                                            shape: CircleBorder(),
-                                          ),
-
-                                          child: Icon(Icons.add),
-                                        ),
-                                      ),
-
-                                      Center(
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-
-                                            Icon(
-                                              Icons.home,
-                                              size: 25,
-                                              color: Colors.blue,
-                                            ),
-
-                                            SizedBox(
-                                              width: 5,
-                                            ),
-
-                                            Text(
-                                              "Início",
-                                              style: TextStyle(
-                                                fontSize: 25,
-                                                color: Colors.blue,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-
-                                            SizedBox(
-                                              width: 10,
-                                            ),
-
-                                            Text(
-                                              "|",
-                                              style: TextStyle(
-                                                fontSize: 25,
-                                                color: Theme.of(context).textTheme.bodyLarge?.color,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-
-                                            SizedBox(
-                                              width: 2,
-                                            ),
-
-                                            TextButton.icon(
-                                              onPressed: () async {
-                                                // Navigator.push(context, MaterialPageRoute(builder: (context) => TelaTodosRegistros()));
-                                              },
-
-                                              style: TextButton.styleFrom(
-                                                foregroundColor: Theme.of(context).textTheme.bodyLarge?.color,
-                                                iconSize: 25,
-                                                iconColor: Theme.of(context).textTheme.bodyLarge?.color,
-                                              ),
-
-                                              icon: Icon(Icons.assignment),
-                                              label: Text(
-                                                "Registros",
-                                                style: TextStyle(
-                                                  fontSize: 25,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                     ],
                   ),
                 ),
-
-              ),
-            ),
           ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+
+                        Align(
+                          alignment: Alignment.centerRight,
+
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => TelaRegistro(
+                                    temaSelecionado: widget.temaSelecionado,
+                                    aoMudarTema: widget.aoMudarTema,
+                                  ),
+                                ),
+                              );
+
+                              await carregarMemorias();
+                            },
+
+                            style: OutlinedButton.styleFrom(
+                              iconColor: Theme.of(context)
+                                  .textTheme.bodyLarge?.color,
+                              iconSize: 50,
+                              shape: const CircleBorder(),
+                            ),
+
+                            child: const Icon(Icons.add),
+                          ),
+                        ),
+
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+
+                            const Icon(
+                              Icons.home,
+                              size: 25,
+                              color: Colors.blue,
+                            ),
+
+                            const SizedBox(width: 5),
+
+                            const Text(
+                              'Início',
+                              style: TextStyle(
+                                fontSize: 25,
+                                color: Colors.blue,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+
+                            const SizedBox(width: 10),
+
+                            Text(
+                              '|',
+                              style: TextStyle(
+                                fontSize: 25,
+                                color: Theme.of(context)
+                                    .textTheme.bodyLarge?.color,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+
+                            const SizedBox(width: 2),
+
+                            TextButton.icon(
+                              onPressed: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => TodosRegistros(
+                                      temaSelecionado: widget.temaSelecionado,
+                                      aoMudarTema: widget.aoMudarTema,
+                                    ),
+                                  ),
+                                );
+
+                                await carregarMemorias();
+                              },
+
+                              style: TextButton.styleFrom(
+                                foregroundColor: Theme.of(context)
+                                    .textTheme.bodyLarge?.color,
+                                iconSize: 25,
+                                iconColor: Theme.of(context)
+                                    .textTheme.bodyLarge?.color,
+                              ),
+
+                              icon: const Icon(Icons.assignment),
+
+                              label: Text(
+                                'Registros',
+                                style: TextStyle(
+                                  fontSize: 25,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context)
+                                      .textTheme.bodyLarge?.color,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
         ],
+        
       ),
     );
   }

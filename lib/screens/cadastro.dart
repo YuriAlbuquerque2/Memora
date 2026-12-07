@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:memora/main.dart';
-import 'package:memora/functions/categoriasAutomaticas.dart';
+import 'package:memora/functions/categorias_automaticas.dart';
 
 class TelaCadastro extends StatefulWidget {
   final ThemeMode temaSelecionado;
