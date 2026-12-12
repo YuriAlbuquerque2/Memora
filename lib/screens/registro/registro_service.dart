@@ -56,6 +56,39 @@ class RegistroService {
   }
 
 
+  void _validarDadosRegistro({
+    required String? categoryId,
+    required String? typeId,
+    required String content,
+    required List<Map<String, dynamic>> campos,
+    required Map<String, TextEditingController> fieldControllers,
+  }) {
+    if (content.trim().isEmpty) {
+      throw ArgumentError('O conteúdo do registro não pode ficar vazio.');
+    }
+
+    if (categoryId == null || categoryId.isEmpty) {
+      throw ArgumentError('Selecione uma categoria.');
+    }
+
+    if (typeId == null || typeId.isEmpty) {
+      throw ArgumentError('Selecione um tipo.');
+    }
+
+    for (final campo in campos) {
+      if (campo['required'] == true) {
+        final fieldId = campo['id'].toString();
+        final valor = fieldControllers[fieldId]?.text.trim() ?? '';
+
+        if (valor.isEmpty) {
+          throw ArgumentError(
+            'Preencha o campo obrigatório "${campo['name']}".',
+          );
+        }
+      }
+    }
+  }
+
   Future<void> salvarNovoRegistro({
     required String userId,
     required String? categoryId,
@@ -64,6 +97,14 @@ class RegistroService {
     required List<Map<String, dynamic>> campos,
     required Map<String, TextEditingController> fieldControllers,
   }) async {
+    _validarDadosRegistro(
+      categoryId: categoryId,
+      typeId: typeId,
+      content: content,
+      campos: campos,
+      fieldControllers: fieldControllers,
+    );
+
     final memoria = await supabase
         .from('memories')
         .insert({
@@ -104,6 +145,14 @@ class RegistroService {
     required List<Map<String, dynamic>> campos,
     required Map<String, TextEditingController> fieldControllers,
   }) async {
+    _validarDadosRegistro(
+      categoryId: categoryId,
+      typeId: typeId,
+      content: content,
+      campos: campos,
+      fieldControllers: fieldControllers,
+    );
+
     await supabase
         .from('memories')
         .update({

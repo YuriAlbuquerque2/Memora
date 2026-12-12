@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:memora/main.dart';
 import 'package:memora/functions/categorias_automaticas.dart';
+import 'package:memora/services/supabase_client.dart';
 
 class TelaCadastro extends StatefulWidget {
   final ThemeMode temaSelecionado;
@@ -50,8 +49,13 @@ class _TelaCadastro extends State<TelaCadastro> {
             ),
           ),
 
-        child: Padding(
-          padding: const EdgeInsets.only(top: 125),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.only(
+              top: 45,
+              bottom: 30,
+            ),
 
           child: SizedBox(
             width: double.infinity,
@@ -64,21 +68,31 @@ class _TelaCadastro extends State<TelaCadastro> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
 
-                  Text( // texto de título
-                    "Bem-vindo ao",
-                    style: TextStyle(
-                      fontSize: 50,
-                    fontWeight: FontWeight.bold,
-                    height: 1.0
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      "Bem-vindo ao",
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 50,
+                        fontWeight: FontWeight.bold,
+                        height: 1.0,
+                      ),
                     ),
                   ),
 
-                  Text( // texto de título
-                  "MEMORA",
-                  style: TextStyle(
-                      fontSize: 50,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      "MEMORA",
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 50,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
 
                   Text( // texto de subtítulo
@@ -328,7 +342,7 @@ class _TelaCadastro extends State<TelaCadastro> {
 
                       final userId = response.user!.id;
 
-                      await Supabase.instance.client // adiciona informações a tabela 'profiles'
+                      await supabase // adiciona informações a tabela 'profiles'
                       .from('profiles')
                       .insert({
                         'id': userId,
@@ -337,7 +351,7 @@ class _TelaCadastro extends State<TelaCadastro> {
 
                       await CategoriasAutomaticas.criarCategoriasPadroes(userId);
 
-                      Navigator.push(context, MaterialPageRoute(builder: (context) => TelaLogin(temaSelecionado: widget.temaSelecionado, aoMudarTema: widget.aoMudarTema,)));
+                      Navigator.pushNamed(context, '/login');
                     },
 
                     style: OutlinedButton.styleFrom(
@@ -366,6 +380,7 @@ class _TelaCadastro extends State<TelaCadastro> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

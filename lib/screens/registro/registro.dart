@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:memora/functions/categorias_automaticas.dart';
@@ -36,6 +38,153 @@ class _TelaRegistro extends State<TelaRegistro> {
   List<Map<String, dynamic>> lembretes = [];
   bool carregandoLembretes = false;
 
+  // Controle da análise automática (a inferência real será conectada depois).
+  Timer? _timerAnaliseIA;
+  int _versaoConteudo = 0;
+  bool _aguardandoAnaliseIA = false;
+  bool _iaProcessando = false;
+  bool _salvando = false;
+  String? _mensagemIA;
+
+  bool get _conteudoValido => contentController.text.trim().isNotEmpty;
+
+  bool get _camposObrigatoriosValidos {
+    for (final campo in campos) {
+      if (campo['required'] == true) {
+        final fieldId = campo['id'].toString();
+        if ((fieldControllers[fieldId]?.text.trim() ?? '').isEmpty) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  bool get _podeSalvar =>
+      !_salvando &&
+      !_aguardandoAnaliseIA &&
+      !_iaProcessando &&
+      _conteudoValido &&
+      categoriaSelecionada != null &&
+      tipoSelecionado != null &&
+      _camposObrigatoriosValidos;
+
+  String get _textoCabecalhoIA {
+    if (_iaProcessando) return 'Memora analisando...';
+    if (_mensagemIA != null) return _mensagemIA!;
+    return 'Memora aguardando...';
+  }
+
+  void _aoAlterarConteudo(String valor) {
+    if (widget.memoryId != null) {
+      setState(() {});
+      return;
+    }
+
+    _timerAnaliseIA?.cancel();
+    _versaoConteudo++;
+
+    if (valor.trim().isEmpty) {
+      setState(() {
+        _aguardandoAnaliseIA = false;
+        _iaProcessando = false;
+        _mensagemIA = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _aguardandoAnaliseIA = true;
+      _iaProcessando = false;
+      _mensagemIA = null;
+    });
+
+    final versaoAtual = _versaoConteudo;
+    _timerAnaliseIA = Timer(const Duration(seconds: 2), () {
+      if (!mounted || versaoAtual != _versaoConteudo) return;
+
+      setState(() {
+        _aguardandoAnaliseIA = false;
+        _iaProcessando = true;
+      });
+
+      _analisarComIA(valor, versaoAtual);
+    });
+  }
+
+  // Ponto de integração com o IaService. Nesta etapa, apenas simulamos
+  // o encerramento da espera, pois o runtime/modelo ainda não foi integrado.
+  Future<void> _analisarComIA(String texto, int versao) async {
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted ||
+        versao != _versaoConteudo ||
+        texto != contentController.text) {
+      return;
+    }
+
+    setState(() {
+      _iaProcessando = false;
+      _mensagemIA = 'Memora ainda não está integrada.';
+    });
+  }
+
+  // Uma escolha manual invalida qualquer análise pendente ou em andamento.
+  void _aoSelecionarClassificacaoManualmente() {
+    _timerAnaliseIA?.cancel();
+    _versaoConteudo++;
+    setState(() {
+      _aguardandoAnaliseIA = false;
+      _iaProcessando = false;
+      _mensagemIA = null;
+    });
+  }
+
+  Future<void> _salvarRegistro() async {
+    if (!_podeSalvar) return;
+
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sua sessão expirou. Entre novamente.')),
+      );
+      return;
+    }
+
+    setState(() => _salvando = true);
+
+    try {
+      if (widget.memoryId == null) {
+        await registroService.salvarNovoRegistro(
+          userId: userId,
+          categoryId: categoriaSelecionada,
+          typeId: tipoSelecionado,
+          content: contentController.text,
+          campos: campos,
+          fieldControllers: fieldControllers,
+        );
+      } else {
+        await registroService.atualizarRegistro(
+          memoryId: widget.memoryId!,
+          userId: userId,
+          categoryId: categoriaSelecionada,
+          typeId: tipoSelecionado,
+          content: contentController.text,
+          campos: campos,
+          fieldControllers: fieldControllers,
+        );
+      }
+
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível salvar o registro: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +202,7 @@ class _TelaRegistro extends State<TelaRegistro> {
 
   @override
   void dispose() {
+    _timerAnaliseIA?.cancel();
     _focusNode.dispose();
     contentController.dispose();
 
@@ -174,6 +324,7 @@ class _TelaRegistro extends State<TelaRegistro> {
           '${data.day.toString().padLeft(2, '0')}/'
           '${data.month.toString().padLeft(2, '0')}/'
           '${data.year}';
+      if (mounted) setState(() {});
     }
   }
 
@@ -187,6 +338,7 @@ class _TelaRegistro extends State<TelaRegistro> {
       fieldControllers[fieldId]?.text =
           '${horario.hour.toString().padLeft(2, '0')}:'
           '${horario.minute.toString().padLeft(2, '0')}';
+      if (mounted) setState(() {});
     }
   }
 
@@ -857,6 +1009,7 @@ class _TelaRegistro extends State<TelaRegistro> {
                 CampoMemoria(
                   controller: contentController,
                   focusNode: _focusNode,
+                  onChanged: _aoAlterarConteudo,
                 ),
 
                 Divider(
@@ -883,10 +1036,14 @@ class _TelaRegistro extends State<TelaRegistro> {
                             children: [
                               if (widget.memoryId == null) ...[
                                 Text(
-                                  "Memora identificou:",
+                                  _textoCabecalhoIA,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 18,
-                                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                                    color: _iaProcessando
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(context).textTheme.bodyLarge?.color,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -912,6 +1069,7 @@ class _TelaRegistro extends State<TelaRegistro> {
                                 aoAlterar: (valor) async {
                                   if (valor == null) return;
 
+                                  _aoSelecionarClassificacaoManualmente();
                                   setState(() {
                                     categoriaSelecionada = valor;
                                     tipoSelecionado = null;
@@ -932,6 +1090,7 @@ class _TelaRegistro extends State<TelaRegistro> {
                                   aoAlterar: (valor) async {
                                     if (valor == null) return;
 
+                                    _aoSelecionarClassificacaoManualmente();
                                     setState(() {
                                       tipoSelecionado = valor;
                                       campos = [];
@@ -949,6 +1108,7 @@ class _TelaRegistro extends State<TelaRegistro> {
                                     fieldControllers: fieldControllers,
                                     selecionarData: selecionarData,
                                     selecionarHorario: selecionarHorario,
+                                    onChanged: () => setState(() {}),
                                   ),
                               ],
                             ),
@@ -984,38 +1144,7 @@ class _TelaRegistro extends State<TelaRegistro> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: OutlinedButton(
-                      onPressed: () async {
-                        if (userId != null) {
-                          try {
-                            if (widget.memoryId == null) {
-                              await registroService.salvarNovoRegistro(
-                                userId: userId,
-                                categoryId: categoriaSelecionada,
-                                typeId: tipoSelecionado,
-                                content: contentController.text,
-                                campos: campos,
-                                fieldControllers: fieldControllers,
-                              );
-                            } else {
-                              await registroService.atualizarRegistro(
-                                memoryId: widget.memoryId!,
-                                userId: userId,
-                                categoryId: categoriaSelecionada,
-                                typeId: tipoSelecionado,
-                                content: contentController.text,
-                                campos: campos,
-                                fieldControllers: fieldControllers,
-                              );
-                            }
-
-                            Navigator.pop(context);
-                          } catch (error) {
-                            print('ERRO ERRADO: $error');
-                            print('STACK TRACE: $StackTrace');
-                            return;
-                          }
-                        }
-                      },
+                      onPressed: _podeSalvar ? _salvarRegistro : null,
 
                       style: OutlinedButton.styleFrom(
                         iconColor: Theme.of(context).textTheme.bodyLarge?.color,
@@ -1023,7 +1152,13 @@ class _TelaRegistro extends State<TelaRegistro> {
                         shape: CircleBorder(),
                       ),
 
-                      child: Icon(Icons.check),
+                      child: _salvando
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check),
                     ),
                   ),
                 ],

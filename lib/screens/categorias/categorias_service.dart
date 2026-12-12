@@ -252,4 +252,64 @@ class CategoriasService {
         .eq('id', campoId);
   }
 
+  // Retorna a estrutura completa de categorias, tipos e campos.
+  // Esse método será utilizado para fornecer contexto à IA local.
+  Future<List<Map<String, dynamic>>> listarEstruturaCompleta(
+    String userId,
+  ) async {
+    final categorias = await _supabase
+        .from('categories')
+        .select('id, name, icon, show_on_home, home_position')
+        .eq('user_id', userId)
+        .order('name');
+
+    final resultado = List<Map<String, dynamic>>.from(categorias);
+    if (resultado.isEmpty) return resultado;
+
+    final categoriaIds = resultado
+        .map((categoria) => categoria['id'].toString())
+        .toList();
+
+    final tiposResponse = await _supabase
+        .from('information_types')
+        .select('id, name, category_id')
+        .inFilter('category_id', categoriaIds)
+        .order('name');
+
+    final tipos = List<Map<String, dynamic>>.from(tiposResponse);
+    final tipoIds = tipos.map((tipo) => tipo['id'].toString()).toList();
+
+    List<Map<String, dynamic>> campos = [];
+    if (tipoIds.isNotEmpty) {
+      final camposResponse = await _supabase
+          .from('fields')
+          .select('id, type_id, name, field_type, required')
+          .inFilter('type_id', tipoIds)
+          .order('name');
+
+      campos = List<Map<String, dynamic>>.from(camposResponse);
+    }
+
+    for (final categoria in resultado) {
+      final tiposDaCategoria = tipos
+          .where((tipo) =>
+              tipo['category_id'].toString() == categoria['id'].toString())
+          .map((tipo) {
+        final camposDoTipo = campos
+            .where((campo) =>
+                campo['type_id'].toString() == tipo['id'].toString())
+            .toList();
+
+        return <String, dynamic>{
+          ...tipo,
+          'fields': camposDoTipo,
+        };
+      }).toList();
+
+      categoria['types'] = tiposDaCategoria;
+    }
+
+    return resultado;
+  }
+
 }

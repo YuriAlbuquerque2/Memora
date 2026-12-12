@@ -348,6 +348,17 @@ class _TelaInicial extends State<TelaInicial> {
                             height: 30,
                           ),
 
+                          ElevatedButton(
+                                            onPressed: () {
+                                              Navigator.pushNamed(context, '/teste-ia');
+                                            },
+                                            child: const Text('Testar IA local'),
+                                          ),
+
+                          SizedBox(
+                            height: 30,
+                          ),
+
 
                           Center(
                             child: Text(
@@ -539,6 +550,7 @@ class _TelaInicial extends State<TelaInicial> {
                                         ],
                                       ),
                                     ),
+                                    
                                   ),
                                 );
                               }
