@@ -14,9 +14,17 @@ class SugestaoIA {
   factory SugestaoIA.fromJson(Map<String, dynamic> json) {
     final camposJson = json['campos'];
 
+    String? obterTexto(dynamic valor) {
+      if (valor == null) return null;
+
+      final texto = valor.toString().trim();
+
+      return texto.isEmpty ? null : texto;
+    }
+
     return SugestaoIA(
-      categoria: json['categoria']?.toString(),
-      tipo: json['tipo']?.toString(),
+      categoria: obterTexto(json['categoria']),
+      tipo: obterTexto(json['tipo']),
       campos: camposJson is Map
           ? Map<String, dynamic>.from(camposJson)
           : {},
@@ -26,7 +34,7 @@ class SugestaoIA {
   factory SugestaoIA.fromText(String resposta) {
     var texto = resposta.trim();
 
-    // Remove blocos Markdown, caso a IA os inclua.
+    // Remove blocos Markdown, caso existam.
     if (texto.startsWith('```')) {
       texto = texto.replaceFirst(
         RegExp(r'^```(?:json)?\s*'),
@@ -39,15 +47,28 @@ class SugestaoIA {
       );
     }
 
-    final json = jsonDecode(texto);
+    // Tenta localizar o objeto JSON mesmo que haja
+    // alguma explicação antes ou depois dele.
+    final inicio = texto.indexOf('{');
+    final fim = texto.lastIndexOf('}');
 
-    if (json is! Map<String, dynamic>) {
+    if (inicio == -1 || fim == -1 || fim < inicio) {
+      throw const FormatException(
+        'A resposta da IA não contém um objeto JSON.',
+      );
+    }
+
+    texto = texto.substring(inicio, fim + 1);
+
+    final resultado = jsonDecode(texto);
+
+    if (resultado is! Map<String, dynamic>) {
       throw const FormatException(
         'A resposta da IA não contém um objeto JSON válido.',
       );
     }
 
-    return SugestaoIA.fromJson(json);
+    return SugestaoIA.fromJson(resultado);
   }
 
   Map<String, dynamic> toJson() {

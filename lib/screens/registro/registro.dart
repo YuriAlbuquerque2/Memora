@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:memora/functions/categorias_automaticas.dart';
@@ -10,6 +9,9 @@ import 'widgets/campo_memoria.dart';
 import 'widgets/menu_registro.dart';
 import 'registro_service.dart';
 import 'package:memora/services/notificacao_service.dart';
+import 'package:memora/services/ia_service.dart';
+import 'package:memora/models/sugestao_ia.dart';
+import 'package:memora/screens/categorias/categorias_service.dart';
 
 class TelaRegistro extends StatefulWidget {
   final ThemeMode temaSelecionado;
@@ -37,6 +39,8 @@ class _TelaRegistro extends State<TelaRegistro> {
   DateTime? dataCriacao;
   List<Map<String, dynamic>> lembretes = [];
   bool carregandoLembretes = false;
+  final IaService _iaService = IaService();
+  final CategoriasService _categoriasService = CategoriasService();
 
   // Controle da análise automática (a inferência real será conectada depois).
   Timer? _timerAnaliseIA;
@@ -109,22 +113,6 @@ class _TelaRegistro extends State<TelaRegistro> {
       });
 
       _analisarComIA(valor, versaoAtual);
-    });
-  }
-
-  // Ponto de integração com o IaService. Nesta etapa, apenas simulamos
-  // o encerramento da espera, pois o runtime/modelo ainda não foi integrado.
-  Future<void> _analisarComIA(String texto, int versao) async {
-    await Future<void>.delayed(Duration.zero);
-    if (!mounted ||
-        versao != _versaoConteudo ||
-        texto != contentController.text) {
-      return;
-    }
-
-    setState(() {
-      _iaProcessando = false;
-      _mensagemIA = 'Memora ainda não está integrada.';
     });
   }
 
@@ -210,6 +198,8 @@ class _TelaRegistro extends State<TelaRegistro> {
       controller.dispose();
     }
 
+    unawaited(_iaService.dispose());
+    
     super.dispose();
   }
 
@@ -289,22 +279,34 @@ class _TelaRegistro extends State<TelaRegistro> {
     });
   }
 
-  Future<void> carregarCampos(String typeId) async {
+  
+  Future<void> carregarCampos(
+    String typeId, {
+    int? versaoEsperada,
+  }) async {
     final novosCampos = await registroService.buscarCampos(typeId);
 
-    // Limpa os controllers anteriores
+    if (!mounted ||
+        (versaoEsperada != null &&
+            versaoEsperada != _versaoConteudo)) {
+      return;
+    }
+
+    final novosControllers = <String, TextEditingController>{};
+
+    for (final campo in novosCampos) {
+      final fieldId = campo['id'].toString();
+
+      novosControllers[fieldId] = TextEditingController();
+    }
+
     for (final controller in fieldControllers.values) {
       controller.dispose();
     }
 
-    fieldControllers.clear();
-
-    // Cria um controller para cada novo campo
-    for (final campo in novosCampos) {
-      final fieldId = campo['id'].toString();
-
-      fieldControllers[fieldId] = TextEditingController();
-    }
+    fieldControllers
+      ..clear()
+      ..addAll(novosControllers);
 
     setState(() {
       campos = novosCampos;
@@ -324,6 +326,7 @@ class _TelaRegistro extends State<TelaRegistro> {
           '${data.day.toString().padLeft(2, '0')}/'
           '${data.month.toString().padLeft(2, '0')}/'
           '${data.year}';
+      _aoSelecionarClassificacaoManualmente();
       if (mounted) setState(() {});
     }
   }
@@ -338,6 +341,7 @@ class _TelaRegistro extends State<TelaRegistro> {
       fieldControllers[fieldId]?.text =
           '${horario.hour.toString().padLeft(2, '0')}:'
           '${horario.minute.toString().padLeft(2, '0')}';
+      _aoSelecionarClassificacaoManualmente();
       if (mounted) setState(() {});
     }
   }
@@ -945,6 +949,181 @@ class _TelaRegistro extends State<TelaRegistro> {
     );
   }
 
+  String _normalizarNome(String? nome) {
+    return (nome ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  Map<String, dynamic>? _buscarPorNome(
+    List<Map<String, dynamic>> lista,
+    String? nome,
+  ) {
+    if (nome == null || nome.trim().isEmpty) {
+      return null;
+    }
+
+    final nomeProcurado = _normalizarNome(nome);
+
+    for (final item in lista) {
+      if (_normalizarNome(item['name']?.toString()) == nomeProcurado) {
+        return item;
+      }
+    }
+
+    return null;
+  }
+
+  Future<void> _analisarComIA(String texto, int versao) async {
+    try {
+      final userId = supabase.auth.currentUser?.id;
+
+      if (userId == null) {
+        throw Exception('Usuário não autenticado.');
+      }
+
+      // Consulta a estrutura real do usuário no Supabase.
+      final estrutura = await _categoriasService.listarEstruturaCompleta(
+        userId,
+      );
+
+      if (!mounted ||
+          versao != _versaoConteudo ||
+          texto != contentController.text) {
+        return;
+      }
+
+      // Carrega o modelo somente se ainda não estiver carregado.
+      if (!_iaService.modeloCarregado) {
+        await _iaService.carregarModelo();
+      }
+
+      if (!mounted ||
+          versao != _versaoConteudo ||
+          texto != contentController.text) {
+        return;
+      }
+
+      // Solicita a classificação ao modelo local.
+      final sugestao = await _iaService.classificarMemoria(
+        conteudo: texto,
+        estrutura: estrutura,
+      );
+
+      if (!mounted ||
+          versao != _versaoConteudo ||
+          texto != contentController.text) {
+        return;
+      }
+
+      // Localiza a categoria pelo nome.
+      debugPrint('========== VALIDAÇÃO DA CATEGORIA ==========');
+
+      debugPrint('Categoria sugerida: ${sugestao.categoria}');
+
+      debugPrint('Categorias disponíveis:');
+
+      for (final item in estrutura) {
+        debugPrint(
+          'ID: ${item['id']} | Nome: ${item['name']}',
+        );
+      }
+
+      debugPrint('============================================');
+      
+      final categoria = _buscarPorNome(
+        estrutura,
+        sugestao.categoria,
+      );
+
+      if (categoria == null) {
+        throw Exception('Categoria não identificada.');
+      }
+
+      final categoriaId = categoria['id'].toString();
+
+      // Obtém somente os tipos pertencentes à categoria encontrada.
+      final tiposCategoria = (categoria['types'] as List?)
+              ?.map((tipo) => Map<String, dynamic>.from(tipo as Map))
+              .toList() ??
+          [];
+
+      // Localiza o tipo dentro da categoria selecionada.
+      final tipo = _buscarPorNome(
+        tiposCategoria,
+        sugestao.tipo,
+      );
+
+      if (tipo == null) {
+        throw Exception('Tipo não identificado.');
+      }
+
+      final tipoId = tipo['id'].toString();
+
+      // Atualiza a classificação na interface.
+      setState(() {
+        categoriaSelecionada = categoriaId;
+        tipoSelecionado = tipoId;
+        tipos = tiposCategoria;
+        campos = [];
+      });
+
+      // Carrega os campos reais do tipo selecionado.
+      await carregarCampos(
+        tipoId,
+        versaoEsperada: versao,
+      );
+
+      if (!mounted ||
+          versao != _versaoConteudo ||
+          texto != contentController.text) {
+        return;
+      }
+
+      final valoresExtraidos = await _iaService.extrairCampos(
+        conteudo: texto,
+        campos: campos,
+      );
+
+      if (!mounted ||
+          versao != _versaoConteudo ||
+          texto != contentController.text) {
+        return;
+      }
+
+
+      for (final campo in campos) {
+        final fieldId = campo['id'].toString();
+        final nomeCampo = campo['name'].toString();
+
+        final valor = valoresExtraidos[nomeCampo];
+
+        if (valor != null) {
+          fieldControllers[fieldId]?.text = valor;
+        }
+      }
+
+
+      setState(() {
+        _iaProcessando = false;
+        _mensagemIA = 'Memora identificou:';
+      });
+    } catch (erro) {
+      if (!mounted || versao != _versaoConteudo) {
+        return;
+      }
+
+      setState(() {
+        _iaProcessando = false;
+        _mensagemIA = 'Memora não conseguiu identificar o assunto';
+      });
+
+      debugPrint('Erro na classificação da IA: $erro');
+    }
+  }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -1108,7 +1287,7 @@ class _TelaRegistro extends State<TelaRegistro> {
                                     fieldControllers: fieldControllers,
                                     selecionarData: selecionarData,
                                     selecionarHorario: selecionarHorario,
-                                    onChanged: () => setState(() {}),
+                                    onChanged: _aoSelecionarClassificacaoManualmente,
                                   ),
                               ],
                             ),

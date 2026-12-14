@@ -15,6 +15,7 @@ class SelecaoTipo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
+      key: ValueKey(tipoSelecionado),
       initialValue: tipoSelecionado,
       decoration: const InputDecoration(
         labelText: 'Tipo',

@@ -15,6 +15,7 @@ class SelecaoCategoria extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
+      key: ValueKey(categoriaSelecionada),
       initialValue: categoriaSelecionada,
 
       decoration: const InputDecoration(
