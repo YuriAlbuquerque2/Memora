@@ -13,6 +13,7 @@ class CategoriasAutomaticas {
       'icon': 'carrinho_de_compras',
       'show_on_home': true,
       'home_position': 1,
+      'description': 'Aquisição de produtos, planejamento de compras e registro de compras realizadas.'
     })
     .select('id, name')
     .single();
@@ -25,6 +26,7 @@ class CategoriasAutomaticas {
       'icon': 'lampada',
       'show_on_home': true,
       'home_position': 2,
+      'description': 'Pensamentos, sugestões e conceitos que o usuário deseja guardar para desenvolver ou consultar posteriormente.'
     })
     .select('id, name')
     .single();
@@ -37,6 +39,7 @@ class CategoriasAutomaticas {
       'icon': 'livro',
       'show_on_home': true,
       'home_position': 3,
+      'description': 'Informações relacionadas à vida acadêmica, aprendizagem, disciplinas e atividades de estudo.'
     })
     .select('id, name')
     .single();
@@ -49,6 +52,7 @@ class CategoriasAutomaticas {
       'icon': 'saude',
       'show_on_home': true,
       'home_position': 4,
+      'description': 'Informações sobre cuidados com a saúde, acompanhamento médico, exames e medicamentos.'
     })
     .select('id, name')
     .single();
@@ -61,6 +65,7 @@ class CategoriasAutomaticas {
       'icon': 'dinheiro',
       'show_on_home': true,
       'home_position': 5,
+      'description': 'Controle de dinheiro, movimentações financeiras, valores a receber e obrigações de pagamento.'
     })
     .select('id, name')
     .single();
@@ -73,6 +78,7 @@ class CategoriasAutomaticas {
       'icon': 'casa',
       'show_on_home': true,
       'home_position': 6,
+      'description': 'Informações sobre a residência, tarefas domésticas, objetos e serviços de manutenção.'
     })
     .select('id, name')
     .single();
@@ -83,6 +89,7 @@ class CategoriasAutomaticas {
       'name': 'Trabalho',
       'user_id': userId,
       'icon': 'maleta',
+      'description': 'Atividades profissionais, compromissos de trabalho, projetos e colaboração com equipes.'
     })
     .select('id, name')
     .single();
@@ -93,6 +100,7 @@ class CategoriasAutomaticas {
       'name': 'Transporte',
       'user_id': userId,
       'icon': 'veiculo',
+      'description': 'Informações sobre deslocamentos, veículos, transporte público e serviços automotivos.'
     })
     .select('id, name')
     .single();
@@ -103,6 +111,7 @@ class CategoriasAutomaticas {
       'name': 'Viagens',
       'user_id': userId,
       'icon': 'aviao',
+      'description': 'Planejamento e registro de viagens, deslocamentos turísticos, hospedagens e reservas.'
     })
     .select('id, name')
     .single();
@@ -113,6 +122,7 @@ class CategoriasAutomaticas {
       'name': 'Alimentação',
       'user_id': userId,
       'icon': 'prato',
+      'description': 'Informações sobre refeições, preparo de alimentos e estabelecimentos para comer.'
     })
     .select('id, name')
     .single();
@@ -123,6 +133,7 @@ class CategoriasAutomaticas {
       'name': 'Tecnologia',
       'user_id': userId,
       'icon': 'televisao',
+      'description': 'Informações sobre dispositivos, equipamentos eletrônicos, programas e problemas técnicos.'
     })
     .select('id, name')
     .single();
@@ -133,6 +144,7 @@ class CategoriasAutomaticas {
       'name': 'Geral',
       'user_id': userId,
       'icon': 'geral',
+      'description': 'Informações diversas que não se encaixam adequadamente em nenhuma outra categoria disponível.'
     })
     .select('id, name')
     .single();
@@ -154,14 +166,17 @@ class CategoriasAutomaticas {
       {
         'category_id': comprasId,
         'name': 'Produto',
+        'description': 'Produto de interesse do usuário, que deseja conhecer, pesquisar ou considerar para comprar.'
       },
       {
         'category_id': comprasId,
         'name': 'Lista de compras',
+        'description': 'Um ou mais produtos que o usuário pretende comprar, mas ainda não adquiriu.'
       },
       {
         'category_id': comprasId,
         'name': 'Compra realizada',
+        'description': 'Registro de uma aquisição que já foi efetivamente realizada.'
       }
       ])
       .select('id, name');
@@ -170,14 +185,17 @@ class CategoriasAutomaticas {
       {
         'category_id': ideiasId,
         'name': 'Ideias de projeto',
+        'description': 'Proposta ou conceito de um projeto que pode ser desenvolvido.'
       },
       {
         'category_id': ideiasId,
         'name': 'Ideia de conteúdo',
+        'description': 'Sugestão de conteúdo para publicação, vídeo, texto ou outra mídia.'
       },
       {
         'category_id': ideiasId,
         'name': 'Ideia geral',
+        'description': 'Pensamento ou ideia que não se enquadra especificamente em projeto ou conteúdo.'
       }
       ])
       .select('id, name');
@@ -186,14 +204,17 @@ class CategoriasAutomaticas {
       {
         'category_id': estudosId,
         'name': 'Disciplina',
+        'description': 'Matéria ou área de estudo, incluindo informações sobre professor, instituição e semestre.'
       },
       {
         'category_id': estudosId,
         'name': 'Tarefa',
+        'description': 'Atividade ou obrigação relacionada aos estudos, como estudar, fazer exercícios ou entregar trabalhos.'
       },
       {
         'category_id': estudosId,
         'name': 'Prova',
+        'description': 'Avaliação acadêmica, exame ou teste, incluindo data, horário e local.'
       }
       ])
       .select('id, name');
@@ -202,14 +223,17 @@ class CategoriasAutomaticas {
       {
         'category_id': saudeId,
         'name': 'Consulta',
+        'description': 'Agendamento ou registro de atendimento com médico ou outro profissional de saúde.'
       },
       {
         'category_id': saudeId,
         'name': 'Exame',
+        'description': 'Exame médico ou laboratorial, incluindo sua realização, agendamento ou resultado.'
       },
       {
         'category_id': saudeId,
         'name': 'Medicamento',
+        'description': 'Remédio ou tratamento medicamentoso, incluindo dosagem e frequência de uso.'
       }
       ])
       .select('id, name');
@@ -218,14 +242,17 @@ class CategoriasAutomaticas {
       {
         'category_id': financasId,
         'name': 'Despesa',
+        'description': 'Gasto ou saída de dinheiro, sem necessariamente representar uma conta pendente.'
       },
       {
         'category_id': financasId,
         'name': 'Receita',
+        'description': 'Entrada de dinheiro, ganho ou valor recebido.'
       },
       {
         'category_id': financasId,
         'name': 'Pagamento',
+        'description': 'Obrigação financeira ou conta que precisa ser paga, incluindo vencimento e forma de pagamento.'
       }
       ])
       .select('id, name');
@@ -234,14 +261,17 @@ class CategoriasAutomaticas {
       {
         'category_id': casaId,
         'name': 'Tarefa doméstica',
+        'description': 'Atividade de limpeza, organização ou cuidado cotidiano da residência.'
       },
       {
         'category_id': casaId,
         'name': 'Manutenção',
+        'description': 'Reparo, conserto ou serviço necessário para manter a casa em funcionamento.'
       },
       {
         'category_id': casaId,
         'name': 'Item da casa',
+        'description': 'Objeto, móvel, eletrodoméstico ou outro item pertencente à residência.'
       }
       ])
       .select('id, name');
@@ -250,14 +280,17 @@ class CategoriasAutomaticas {
       {
         'category_id': trabalhoId,
         'name': 'Tarefa',
+        'description': 'Atividade ou responsabilidade profissional que precisa ser executada.'
       },
       {
         'category_id': trabalhoId,
         'name': 'Reunião',
+        'description': 'Encontro profissional com outras pessoas para discutir assuntos ou tomar decisões.'
       },
       {
         'category_id': trabalhoId,
         'name': 'Projeto',
+        'description': 'Iniciativa ou conjunto de atividades profissionais com um objetivo definido.'
       }
       ])
       .select('id, name');
@@ -266,14 +299,17 @@ class CategoriasAutomaticas {
       {
         'category_id': transporteId,
         'name': 'Veículo',
+        'description': 'Informações sobre um veículo, como modelo, placa, ano e quilometragem.'
       },
       {
         'category_id': transporteId,
         'name': 'Manutenção',
+        'description': 'Reparo, revisão ou serviço realizado ou necessário em um veículo.'
       },
       {
         'category_id': transporteId,
         'name': 'Transporte público',
+        'description': 'Informações sobre ônibus, metrô, trem ou outros meios de transporte coletivo.'
       }
       ])
       .select('id, name');
@@ -282,14 +318,17 @@ class CategoriasAutomaticas {
       {
         'category_id': viagensId,
         'name': 'Viagem',
+        'description': 'Planejamento ou registro de uma viagem, incluindo destino e datas de ida e volta.'
       },
       {
         'category_id': viagensId,
         'name': 'Reserva',
+        'description': 'Reserva de hospedagem, passagem ou serviço relacionado a uma viagem.'
       },
       {
         'category_id': viagensId,
         'name': 'Roteiro',
+        'description': 'Planejamento de locais para visitar, atividades e horários durante uma viagem.'
       }
       ])
       .select('id, name');
@@ -299,14 +338,17 @@ class CategoriasAutomaticas {
       {
         'category_id': alimentacaoId,
         'name': 'Refeição',
+        'description': 'Registro ou planejamento de uma refeição, incluindo horário e local.'
       },
       {
         'category_id': alimentacaoId,
         'name': 'Receita',
+        'description': 'Modo de preparo de um alimento ou prato, incluindo ingredientes e tempo de preparo.'
       },
       {
         'category_id': alimentacaoId,
         'name': 'Restaurante',
+        'description': 'Estabelecimento onde o usuário deseja comer ou sobre o qual deseja guardar informações.'
       }
       ])
       .select('id, name');
@@ -315,15 +357,27 @@ class CategoriasAutomaticas {
       {
         'category_id': tecnologiaId,
         'name': 'Equipamento',
+        'description': 'Dispositivo ou componente tecnológico, incluindo marca, modelo e características.'
       },
       {
         'category_id': tecnologiaId,
         'name': 'Software',
+        'description': 'Programa, aplicativo ou sistema, incluindo versão, licença e instalação.'
       },
       {
         'category_id': tecnologiaId,
         'name': 'Problema técnico',
+        'description': 'Falha, erro ou dificuldade técnica relacionada a um equipamento ou software.'
       }
+      ])
+      .select('id, name');
+      
+      final geralTipos = await supabase.from('information_types').insert([
+        {
+          'category_id': geralId,
+          'name': 'Anotações',
+          'description': 'Informação, lembrete ou registro geral que não corresponde às demais categorias.'
+        }
       ])
       .select('id, name');
 
@@ -1020,7 +1074,7 @@ class CategoriasAutomaticas {
         {
           'type_id': reservaId,
           'name': 'Código da reserva',
-          'field_type': 'date',
+          'field_type': 'text',
           'required': false,
         },
         {
@@ -1199,7 +1253,7 @@ class CategoriasAutomaticas {
 
     final response = await supabase
     .from('categories')
-    .select('id, name, icon, home_position')
+    .select('id, name, icon, home_position, description')
     .eq('user_id', userId)
     .eq('show_on_home', true)
     .order('home_position');
@@ -1211,7 +1265,7 @@ class CategoriasAutomaticas {
     final supabase = Supabase.instance.client;
     final response = await supabase
     .from('categories')
-    .select('id, name')
+    .select('id, name, description')
     .eq('user_id', userId)
     .order('name');
 

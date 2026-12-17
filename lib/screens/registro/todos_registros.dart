@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:memora/screens/configuracoes/configuracoes.dart';
 import 'package:memora/screens/registro/registro.dart';
+import 'package:memora/screens/categorias/categoria_icone.dart';
 
 class TodosRegistros extends StatefulWidget {
   final ThemeMode temaSelecionado;
@@ -31,6 +32,12 @@ class _TodosRegistros extends State<TodosRegistros> {
   void initState() {
     super.initState();
     carregarMemorias();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> carregarMemorias() async {
@@ -79,48 +86,7 @@ class _TodosRegistros extends State<TodosRegistros> {
     }
   }
 
-  IconData getCategoryIcon(String? icon) {
-    switch (icon) {
-      case 'saude':
-        return Icons.local_hospital;
-
-      case 'carrinho_de_compras':
-        return Icons.shopping_cart;
-
-      case 'livro':
-        return Icons.book;
-
-      case 'lampada':
-        return Icons.lightbulb;
-
-      case 'dinheiro':
-        return Icons.money;
-
-      case 'casa':
-        return Icons.house;
-
-      case 'maleta':
-        return Icons.work;
-
-      case 'veiculo':
-        return Icons.fire_truck;
-
-      case 'aviao':
-        return Icons.airplanemode_active;
-
-      case 'prato':
-        return Icons.restaurant;
-
-      case 'televisao':
-        return Icons.tv;
-
-      case 'geral':
-        return Icons.list;
-
-      default:
-        return Icons.folder;
-    }
-  }
+  IconData getCategoryIcon(String? icon) => CategoriaIcone.obter(icon);
 
   String formatarData(String data) {
     final dataConvertida = DateTime.parse(data).toLocal();
@@ -179,12 +145,20 @@ class _TodosRegistros extends State<TodosRegistros> {
       );
     }
 
-    if (memorias.isEmpty) {
+    final termo = searchQuery.trim().toLowerCase();
+    final filtradas = memorias.where((memoria) {
+      if (termo.isEmpty) return true;
+      final categoria = memoria['categories'] as Map?;
+      return (memoria['content']?.toString().toLowerCase() ?? '').contains(termo) ||
+          (categoria?['name']?.toString().toLowerCase() ?? '').contains(termo);
+    }).toList();
+
+    if (filtradas.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.only(top: 30),
           child: Text(
-            'Ainda não há registros.\nComece guardando alguma coisa.',
+            searchQuery.trim().isEmpty ? 'Ainda não há registros.\nComece guardando alguma coisa.' : 'Nenhum registro encontrado para essa pesquisa.',
             style: TextStyle(
               fontSize: 20,
               color: Theme.of(context).textTheme.bodyLarge?.color,
@@ -196,7 +170,7 @@ class _TodosRegistros extends State<TodosRegistros> {
     }
 
     return Column(
-      children: memorias.map((memoria) {
+      children: filtradas.map((memoria) {
         final categoria = memoria['categories'];
 
         return Padding(
@@ -290,9 +264,7 @@ class _TodosRegistros extends State<TodosRegistros> {
                     setState((){
 
                       searchQuery = value;
-                    }
-
-                    );
+                    });
                   },
                   decoration: InputDecoration(
                     hintText: 'Pesquisar...',
@@ -327,7 +299,7 @@ class _TodosRegistros extends State<TodosRegistros> {
                       isSearchClicked = !isSearchClicked;
                       if (!isSearchClicked) {
                         _searchController.clear();
-                      
+                        searchQuery = '';
                       }
                     });
                   },

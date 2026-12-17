@@ -160,10 +160,28 @@ class _GerenciarCategoriasState extends State<GerenciarCategorias> {
             const SizedBox(width: 10),
 
             Expanded(
-              child: Text(
-                nome,
-                style: const TextStyle(fontSize: 17),
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    nome,
+                    style: const TextStyle(fontSize: 17),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (categoria['description'] != null &&
+                      categoria['description'].toString().trim().isNotEmpty)
+                    Text(
+                      categoria['description'].toString().trim(),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
               ),
             ),
 

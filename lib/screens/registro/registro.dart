@@ -10,8 +10,11 @@ import 'widgets/menu_registro.dart';
 import 'registro_service.dart';
 import 'package:memora/services/notificacao_service.dart';
 import 'package:memora/services/ia_service.dart';
+import 'package:memora/services/embedding_service.dart';
+import 'package:memora/services/classificador_service.dart';
 import 'package:memora/models/sugestao_ia.dart';
 import 'package:memora/screens/categorias/categorias_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class TelaRegistro extends StatefulWidget {
   final ThemeMode temaSelecionado;
@@ -48,6 +51,9 @@ class _TelaRegistro extends State<TelaRegistro> {
   bool _aguardandoAnaliseIA = false;
   bool _iaProcessando = false;
   bool _salvando = false;
+  bool _classificacaoAutomatica = true;
+  bool _sugerirCampos = true;
+  bool _confirmarAntesSalvar = false;
   String? _mensagemIA;
 
   bool get _conteudoValido => contentController.text.trim().isNotEmpty;
@@ -74,19 +80,23 @@ class _TelaRegistro extends State<TelaRegistro> {
       _camposObrigatoriosValidos;
 
   String get _textoCabecalhoIA {
+    if (!_classificacaoAutomatica) {
+      return 'Classificação automática desativada';
+    }
     if (_iaProcessando) return 'Memora analisando...';
     if (_mensagemIA != null) return _mensagemIA!;
     return 'Memora aguardando...';
   }
 
   void _aoAlterarConteudo(String valor) {
-    if (widget.memoryId != null) {
+    if (widget.memoryId != null || !_classificacaoAutomatica) {
       setState(() {});
       return;
     }
 
     _timerAnaliseIA?.cancel();
     _versaoConteudo++;
+    unawaited(_iaService.pararGeracao());
 
     if (valor.trim().isEmpty) {
       setState(() {
@@ -104,7 +114,7 @@ class _TelaRegistro extends State<TelaRegistro> {
     });
 
     final versaoAtual = _versaoConteudo;
-    _timerAnaliseIA = Timer(const Duration(seconds: 2), () {
+    _timerAnaliseIA = Timer(const Duration(milliseconds: 1200), () {
       if (!mounted || versaoAtual != _versaoConteudo) return;
 
       setState(() {
@@ -120,6 +130,7 @@ class _TelaRegistro extends State<TelaRegistro> {
   void _aoSelecionarClassificacaoManualmente() {
     _timerAnaliseIA?.cancel();
     _versaoConteudo++;
+    unawaited(_iaService.pararGeracao());
     setState(() {
       _aguardandoAnaliseIA = false;
       _iaProcessando = false;
@@ -136,6 +147,21 @@ class _TelaRegistro extends State<TelaRegistro> {
         const SnackBar(content: Text('Sua sessão expirou. Entre novamente.')),
       );
       return;
+    }
+
+    if (_confirmarAntesSalvar) {
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirmar registro'),
+          content: const Text('Deseja salvar este registro?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Revisar')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Salvar')),
+          ],
+        ),
+      );
+      if (confirmar != true || !mounted) return;
     }
 
     setState(() => _salvando = true);
@@ -178,12 +204,24 @@ class _TelaRegistro extends State<TelaRegistro> {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final preferencias = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() {
+          _classificacaoAutomatica =
+              preferencias.getBool('ia_classificacao_automatica') ?? true;
+          _sugerirCampos =
+              preferencias.getBool('ia_sugerir_campos') ?? true;
+          _confirmarAntesSalvar =
+              preferencias.getBool('ia_confirmar_antes_salvar') ?? false;
+        });
+      }
       carregarTodasCategorias();
 
       if (widget.memoryId != null) {
         await carregarRegistro(widget.memoryId!);
       } else {
         _focusNode.requestFocus();
+        unawaited(_prepararIA());
       }
     });
   }
@@ -975,155 +1013,144 @@ class _TelaRegistro extends State<TelaRegistro> {
     return null;
   }
 
-  Future<void> _analisarComIA(String texto, int versao) async {
+  List<Map<String, dynamic>>? _estruturaIA;
+
+  // Baixa os arquivos antecipadamente, sem manter os dois modelos na RAM.
+  // Os modelos são carregados sob demanda, durante a etapa que os utiliza.
+  Future<void> _prepararIA() async {
     try {
       final userId = supabase.auth.currentUser?.id;
-
-      if (userId == null) {
-        throw Exception('Usuário não autenticado.');
+      if (userId != null) {
+        _estruturaIA = await _categoriasService.listarEstruturaCompleta(userId);
       }
 
-      // Consulta a estrutura real do usuário no Supabase.
-      final estrutura = await _categoriasService.listarEstruturaCompleta(
-        userId,
-      );
-
-      if (!mounted ||
-          versao != _versaoConteudo ||
-          texto != contentController.text) {
-        return;
+      final embeddings = EmbeddingService();
+      if (!await embeddings.modeloExiste()) {
+        await embeddings.baixarModelo();
       }
 
-      // Carrega o modelo somente se ainda não estiver carregado.
-      if (!_iaService.modeloCarregado) {
-        await _iaService.carregarModelo();
+      if (!await _iaService.modeloExiste()) {
+        await _iaService.baixarModelo();
       }
+    } catch (erro) {
+      debugPrint('Erro ao preparar a IA: $erro');
+    }
+  }
 
-      if (!mounted ||
-          versao != _versaoConteudo ||
-          texto != contentController.text) {
-        return;
-      }
+  // Embeddings escolhem categoria e tipo; sem o modelo, usa a IA generativa.
+  // O Qwen é descarregado antes dos embeddings e vice-versa.
+  Future<SugestaoIA> _classificar(
+    String texto,
+    List<Map<String, dynamic>> estrutura,
+  ) async {
+    final embeddings = EmbeddingService();
 
-      // Solicita a classificação ao modelo local.
-      final sugestao = await _iaService.classificarMemoria(
-        conteudo: texto,
-        estrutura: estrutura,
-      );
+    // Evita que o Qwen e o EmbeddingGemma permaneçam carregados juntos.
+    await _iaService.descarregarModelo();
 
-      if (!mounted ||
-          versao != _versaoConteudo ||
-          texto != contentController.text) {
-        return;
-      }
-
-      // Localiza a categoria pelo nome.
-      debugPrint('========== VALIDAÇÃO DA CATEGORIA ==========');
-
-      debugPrint('Categoria sugerida: ${sugestao.categoria}');
-
-      debugPrint('Categorias disponíveis:');
-
-      for (final item in estrutura) {
-        debugPrint(
-          'ID: ${item['id']} | Nome: ${item['name']}',
+    try {
+      if (!await embeddings.modeloExiste()) await embeddings.baixarModelo();
+      if (await embeddings.modeloExiste()) {
+        await embeddings.carregar();
+        final resultado = await ClassificadorService().classificar(
+          conteudo: texto,
+          estrutura: estrutura,
         );
+        debugPrint('Classificação: ${resultado.ranking.map((r) => '${r.key}='
+            '${r.value.toStringAsFixed(3)}').join(' | ')}');
+        return resultado.sugestao;
       }
+    } catch (erro) {
+      debugPrint('Embeddings indisponíveis, usando a IA generativa: $erro');
+    } finally {
+      // Libera o modelo nativo mesmo se a classificação falhar.
+      await embeddings.descarregar();
+    }
 
-      debugPrint('============================================');
-      
-      final categoria = _buscarPorNome(
-        estrutura,
-        sugestao.categoria,
-      );
+    if (!await _iaService.modeloExiste()) await _iaService.baixarModelo();
+    await _iaService.carregarModelo();
+    return _iaService.classificarMemoria(conteudo: texto, estrutura: estrutura);
+  }
 
-      if (categoria == null) {
-        throw Exception('Categoria não identificada.');
-      }
+  Future<void> _analisarComIA(String texto, int versao) async {
+    bool desatualizada() =>
+        !mounted ||
+        versao != _versaoConteudo ||
+        texto != contentController.text;
 
-      final categoriaId = categoria['id'].toString();
+    try {
+      final userId = supabase.auth.currentUser?.id;
+      if (userId == null) throw Exception('Usuário não autenticado.');
 
-      // Obtém somente os tipos pertencentes à categoria encontrada.
+      final estrutura = _estruturaIA ??
+          await _categoriasService.listarEstruturaCompleta(userId);
+      _estruturaIA = estrutura;
+      if (desatualizada()) return;
+
+      final sugestao = await _classificar(texto, estrutura);
+      if (desatualizada()) return;
+
+      final categoria = _buscarPorNome(estrutura, sugestao.categoria) ??
+          _buscarPorNome(estrutura, 'Geral');
+      if (categoria == null) throw Exception('Categoria não identificada.');
+
       final tiposCategoria = (categoria['types'] as List?)
               ?.map((tipo) => Map<String, dynamic>.from(tipo as Map))
               .toList() ??
           [];
+      final tipo = _buscarPorNome(tiposCategoria, sugestao.tipo);
 
-      // Localiza o tipo dentro da categoria selecionada.
-      final tipo = _buscarPorNome(
-        tiposCategoria,
-        sugestao.tipo,
-      );
-
-      if (tipo == null) {
-        throw Exception('Tipo não identificado.');
-      }
-
-      final tipoId = tipo['id'].toString();
-
-      // Atualiza a classificação na interface.
+      // Mostra a classificação antes de extrair os campos.
       setState(() {
-        categoriaSelecionada = categoriaId;
-        tipoSelecionado = tipoId;
+        categoriaSelecionada = categoria['id'].toString();
+        tipoSelecionado = tipo?['id'].toString();
         tipos = tiposCategoria;
         campos = [];
       });
 
-      // Carrega os campos reais do tipo selecionado.
-      await carregarCampos(
-        tipoId,
-        versaoEsperada: versao,
-      );
-
-      if (!mounted ||
-          versao != _versaoConteudo ||
-          texto != contentController.text) {
-        return;
+      if (tipo == null && tiposCategoria.isNotEmpty) {
+        throw Exception('Tipo não identificado.');
       }
 
-      final valoresExtraidos = await _iaService.extrairCampos(
-        conteudo: texto,
-        campos: campos,
-      );
+      if (tipo != null) {
+        await carregarCampos(tipoSelecionado!, versaoEsperada: versao);
+        if (desatualizada()) return;
 
-      if (!mounted ||
-          versao != _versaoConteudo ||
-          texto != contentController.text) {
-        return;
-      }
+        if (_sugerirCampos) {
+          await _iaService.carregarModelo();
+          if (desatualizada()) return;
 
+          final valores = await _iaService.extrairCampos(
+          conteudo: texto,
+          categoriaNome: categoria['name'].toString(),
+          tipoNome: tipo['name'].toString(),
+            campos: campos,
+          );
+          if (desatualizada()) return;
 
-      for (final campo in campos) {
-        final fieldId = campo['id'].toString();
-        final nomeCampo = campo['name'].toString();
-
-        final valor = valoresExtraidos[nomeCampo];
-
-        if (valor != null) {
-          fieldControllers[fieldId]?.text = valor;
+          for (final campo in campos) {
+            final valor = valores[campo['name'].toString()];
+            if (valor != null) {
+              fieldControllers[campo['id'].toString()]?.text = valor;
+            }
+          }
         }
       }
-
 
       setState(() {
         _iaProcessando = false;
         _mensagemIA = 'Memora identificou:';
       });
     } catch (erro) {
-      if (!mounted || versao != _versaoConteudo) {
-        return;
-      }
+      if (!mounted || versao != _versaoConteudo) return;
 
       setState(() {
         _iaProcessando = false;
         _mensagemIA = 'Memora não conseguiu identificar o assunto';
       });
-
       debugPrint('Erro na classificação da IA: $erro');
     }
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -1349,4 +1376,3 @@ class _TelaRegistro extends State<TelaRegistro> {
     );
   }
 }
-

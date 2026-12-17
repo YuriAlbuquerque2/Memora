@@ -1,0 +1,1 @@
+C:\Users\yurai\Documents\GitHub\Memora\build\llama_flutter_android\intermediates\cxx\RelWithDebInfo\3ev4y2zd\obj\arm64-v8a

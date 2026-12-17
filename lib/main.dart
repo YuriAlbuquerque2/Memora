@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:memora/screens/login.dart';
 import 'package:memora/screens/cadastro.dart';
 import 'package:memora/services/supabase_client.dart';
+import 'package:memora/widgets/status_ia_barra.dart';
 import 'package:memora/screens/teste_ia_screen.dart';
 
 void main() async {
@@ -88,6 +89,38 @@ class MyApp extends StatefulWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      builder: (context, child) {
+        // Acompanha login/logout em tempo real; currentUser sozinho não
+        // provoca rebuild do MaterialApp.builder quando a sessão muda.
+        return StreamBuilder<AuthState>(
+          stream: Supabase.instance.client.auth.onAuthStateChange,
+          builder: (context, snapshot) {
+            final autenticado =
+                Supabase.instance.client.auth.currentUser != null ||
+                snapshot.data?.session != null;
+
+            return Stack(
+              children: [
+                if (child != null)
+                  Positioned.fill(
+                    bottom: autenticado ? 76 : 0,
+                    child: child,
+                  ),
+                if (autenticado)
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: StatusIABarra(),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
       routes: {
         '/login': (context) => TelaLogin(
           temaSelecionado: _temaAtual,

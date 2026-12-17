@@ -26,6 +26,9 @@ class _RegistrosCategoriaState extends State<RegistrosCategoria> {
 
   bool carregando = true;
   String? erro;
+  bool _pesquisando = false;
+  final TextEditingController _pesquisaController = TextEditingController();
+  String _consulta = '';
 
   @override
   void initState() {
@@ -79,6 +82,18 @@ class _RegistrosCategoriaState extends State<RegistrosCategoria> {
     }
   }
 
+  @override
+  void dispose() {
+    _pesquisaController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get _memoriasFiltradas {
+    final termo = _consulta.trim().toLowerCase();
+    if (termo.isEmpty) return memorias;
+    return memorias.where((m) => (m['content']?.toString().toLowerCase() ?? '').contains(termo)).toList();
+  }
+
   String formatarData(String data) {
     final dataConvertida = DateTime.parse(data).toLocal();
 
@@ -121,7 +136,23 @@ class _RegistrosCategoriaState extends State<RegistrosCategoria> {
 
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: Text(nomeCategoria),
+        title: _pesquisando
+            ? TextField(
+                controller: _pesquisaController,
+                autofocus: true,
+                onChanged: (v) => setState(() => _consulta = v),
+                decoration: const InputDecoration(hintText: 'Pesquisar nesta categoria...', border: InputBorder.none),
+              )
+            : const Text('Categoria'),
+        actions: [
+          IconButton(
+            icon: Icon(_pesquisando ? Icons.close : Icons.search),
+            onPressed: () => setState(() {
+              _pesquisando = !_pesquisando;
+              if (!_pesquisando) { _pesquisaController.clear(); _consulta = ''; }
+            }),
+          ),
+        ],
         centerTitle: true,
         foregroundColor: corTexto,
         shape: const RoundedRectangleBorder(
@@ -210,10 +241,10 @@ class _RegistrosCategoriaState extends State<RegistrosCategoria> {
                                   ],
                                 ),
                               )
-                            : memorias.isEmpty
+                            : _memoriasFiltradas.isEmpty
                                 ? Center(
                                     child: Text(
-                                      'Nenhum registro criado para essa categoria',
+                                      _consulta.trim().isEmpty ? 'Nenhum registro criado para essa categoria' : 'Nenhum registro encontrado nesta categoria',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 20,
@@ -226,9 +257,9 @@ class _RegistrosCategoriaState extends State<RegistrosCategoria> {
                                     child: ListView.builder(
                                       physics:
                                           const AlwaysScrollableScrollPhysics(),
-                                      itemCount: memorias.length,
+                                      itemCount: _memoriasFiltradas.length,
                                       itemBuilder: (context, index) {
-                                        final memoria = memorias[index];
+                                        final memoria = _memoriasFiltradas[index];
 
                                         return Padding(
                                           padding: const EdgeInsets.only(

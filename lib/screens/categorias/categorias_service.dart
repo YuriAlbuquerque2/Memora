@@ -12,7 +12,7 @@ class CategoriasService {
   ) async {
     final response = await _supabase
         .from('categories')
-        .select('id, name, icon, show_on_home, home_position')
+        .select('id, name, icon, show_on_home, home_position, description')
         .eq('user_id', userId)
         .order('name');
 
@@ -24,7 +24,7 @@ class CategoriasService {
   ) async {
     final response = await _supabase
         .from('categories')
-        .select('id, name, icon, show_on_home, home_position')
+        .select('id, name, icon, show_on_home, home_position, description')
         .eq('id', categoriaId)
         .single();
 
@@ -35,6 +35,7 @@ class CategoriasService {
     required String userId,
     required String nome,
     required String icone,
+    String? descricao,
   }) async {
     if (nome.trim().isEmpty) {
       throw ArgumentError('O nome da categoria é obrigatório.');
@@ -47,6 +48,7 @@ class CategoriasService {
           'name': nome.trim(),
           'icon': icone,
           'show_on_home': false,
+          'description': descricao
         })
         .select()
         .single();
@@ -58,6 +60,7 @@ class CategoriasService {
     required String categoriaId,
     required String nome,
     required String icone,
+    String? descricao,
   }) async {
     if (nome.trim().isEmpty) {
       throw ArgumentError('O nome da categoria é obrigatório.');
@@ -68,6 +71,7 @@ class CategoriasService {
         .update({
           'name': nome.trim(),
           'icon': icone,
+          'description': descricao
         })
         .eq('id', categoriaId);
   }
@@ -107,7 +111,7 @@ class CategoriasService {
   ) async {
     final response = await _supabase
         .from('information_types')
-        .select('id, name, category_id')
+        .select('id, name, category_id, description')
         .eq('category_id', categoriaId)
         .order('name');
 
@@ -117,6 +121,7 @@ class CategoriasService {
   Future<Map<String, dynamic>> criarTipo({
     required String categoriaId,
     required String nome,
+    String? descricao
   }) async {
     if (nome.trim().isEmpty) {
       throw ArgumentError('O nome do tipo é obrigatório.');
@@ -127,6 +132,7 @@ class CategoriasService {
         .insert({
           'category_id': categoriaId,
           'name': nome.trim(),
+          'description': descricao
         })
         .select()
         .single();
@@ -137,6 +143,7 @@ class CategoriasService {
   Future<void> atualizarTipo({
     required String tipoId,
     required String nome,
+    String? descricao
   }) async {
     if (nome.trim().isEmpty) {
       throw ArgumentError('O nome do tipo é obrigatório.');
@@ -146,6 +153,7 @@ class CategoriasService {
         .from('information_types')
         .update({
           'name': nome.trim(),
+          'description': descricao
         })
         .eq('id', tipoId);
   }
@@ -259,7 +267,7 @@ class CategoriasService {
   ) async {
     final categorias = await _supabase
         .from('categories')
-        .select('id, name, icon, show_on_home, home_position')
+        .select('id, name, icon, show_on_home, home_position, description')
         .eq('user_id', userId)
         .order('name');
 
@@ -272,7 +280,7 @@ class CategoriasService {
 
     final tiposResponse = await _supabase
         .from('information_types')
-        .select('id, name, category_id')
+        .select('id, name, category_id, description')
         .inFilter('category_id', categoriaIds)
         .order('name');
 

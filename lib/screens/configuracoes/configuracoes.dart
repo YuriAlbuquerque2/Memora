@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:memora/screens/categorias/gerenciar_categorias.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class Configuracoes extends StatefulWidget {
   final ThemeMode temaSelecionado;
@@ -16,6 +17,32 @@ class Configuracoes extends StatefulWidget {
 }
 
 class _ConfiguracoesState extends State<Configuracoes> {
+  bool _classificacaoAutomatica = true;
+  bool _confirmarAntesSalvar = false;
+  bool _sugerirCampos = true;
+  bool _carregandoPreferencias = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarPreferencias();
+  }
+
+  Future<void> _carregarPreferencias() async {
+    final p = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _classificacaoAutomatica = p.getBool('ia_classificacao_automatica') ?? true;
+      _confirmarAntesSalvar = p.getBool('ia_confirmar_antes_salvar') ?? false;
+      _sugerirCampos = p.getBool('ia_sugerir_campos') ?? true;
+      _carregandoPreferencias = false;
+    });
+  }
+
+  Future<void> _salvarPreferencia(String chave, bool valor) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(chave, valor);
+  }
 
   Widget construirDivisor() {
     return Padding(
@@ -188,23 +215,31 @@ class _ConfiguracoesState extends State<Configuracoes> {
                   construirTitulo('Inteligência'),
                 ),
 
-                construirConteudo(
-                  construirOpcaoIndisponivel(
-                    'Classificação automática',
-                  ),
-                ),
-
-                construirConteudo(
-                  construirOpcaoIndisponivel(
-                    'Confirmar antes de salvar',
-                  ),
-                ),
-
-                construirConteudo(
-                  construirOpcaoIndisponivel(
-                    'Sugerir campos faltantes',
-                  ),
-                ),
+                if (_carregandoPreferencias)
+                  const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()))
+                else ...[
+                  construirConteudo(SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Classificação automática'),
+                    subtitle: const Text('Identificar categoria e tipo ao escrever um registro.'),
+                    value: _classificacaoAutomatica,
+                    onChanged: (v) { setState(() => _classificacaoAutomatica = v); _salvarPreferencia('ia_classificacao_automatica', v); },
+                  )),
+                  construirConteudo(SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Confirmar antes de salvar'),
+                    subtitle: const Text('Exibir uma confirmação antes de gravar o registro.'),
+                    value: _confirmarAntesSalvar,
+                    onChanged: (v) { setState(() => _confirmarAntesSalvar = v); _salvarPreferencia('ia_confirmar_antes_salvar', v); },
+                  )),
+                  construirConteudo(SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Sugerir campos faltantes'),
+                    subtitle: const Text('Preencher automaticamente os campos com informações identificadas.'),
+                    value: _sugerirCampos,
+                    onChanged: (v) { setState(() => _sugerirCampos = v); _salvarPreferencia('ia_sugerir_campos', v); },
+                  )),
+                ],
 
                 const SizedBox(height: 10),
 
@@ -294,7 +329,7 @@ class _ConfiguracoesState extends State<Configuracoes> {
                 
                 construirConteudo(
                   Text(
-                    'Versão 0.0.1',
+                    'Versão 1.0.0',
                     style: TextStyle(
                       fontSize: 14,
                       color: Theme.of(context).textTheme.bodyLarge?.color,

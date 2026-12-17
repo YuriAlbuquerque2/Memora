@@ -23,6 +23,7 @@ class CategoriaFormulario extends StatefulWidget {
 class _CategoriaFormularioState extends State<CategoriaFormulario> {
   final CategoriasService _service = CategoriasService();
   final TextEditingController _nomeController = TextEditingController();
+  final TextEditingController _descricaoController = TextEditingController();
 
   String _iconeSelecionado = 'geral';
   bool _salvando = false;
@@ -35,20 +36,7 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
   bool get _ehGeral =>
       widget.categoria?['name']?.toString().toLowerCase() == 'geral';
 
-  final Map<String, String> _icones = {
-    'geral': 'Lista',
-    'saude': 'Hospital',
-    'carrinho_de_compras': 'Carrinho de compras',
-    'livro': 'Livro',
-    'lampada': 'Lâmpada',
-    'dinheiro': 'Dinheiro',
-    'casa': 'Casa',
-    'maleta': 'Maleta',
-    'veiculo': 'Caminhão',
-    'aviao': 'Avião',
-    'prato': 'Prato',
-    'televisao': 'TV',
-  };
+  final Map<String, String> _icones = CategoriaIcone.nomes;
 
   @override
   void initState() {
@@ -56,6 +44,8 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
 
     if (_estaEditando) {
       _nomeController.text = widget.categoria!['name'].toString();
+      _descricaoController.text =
+          widget.categoria!['description']?.toString() ?? '';
       _iconeSelecionado =
           widget.categoria!['icon']?.toString() ?? 'geral';
 
@@ -66,6 +56,7 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
   @override
   void dispose() {
     _nomeController.dispose();
+    _descricaoController.dispose();
     super.dispose();
   }
 
@@ -85,6 +76,9 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
           categoriaId: widget.categoria!['id'].toString(),
           nome: nome,
           icone: _iconeSelecionado,
+          descricao: _descricaoController.text.trim().isEmpty
+              ? null
+              : _descricaoController.text.trim(),
         );
       } else {
         final userId = Supabase.instance.client.auth.currentUser!.id;
@@ -93,6 +87,9 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
           userId: userId,
           nome: nome,
           icone: _iconeSelecionado,
+          descricao: _descricaoController.text.trim().isEmpty
+              ? null
+              : _descricaoController.text.trim(),
         );
       }
 
@@ -133,35 +130,40 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
   }
 
   
-  Future<String?> abrirDialogoTipo({
+  Future<Map<String, String>?> abrirDialogoTipo({
     String? nomeInicial,
+    String? descricaoInicial,
     required String titulo,
     required String textoBotao,
   }) {
-    return showDialog<String>(
+    return showDialog<Map<String, String>>(
       context: context,
       builder: (dialogContext) {
         return _DialogoTipo(
           titulo: titulo,
           textoBotao: textoBotao,
           nomeInicial: nomeInicial,
+          descricaoInicial: descricaoInicial,
         );
       },
     );
   }
 
   Future<void> adicionarTipo() async {
-    final nome = await abrirDialogoTipo(
+    final dados = await abrirDialogoTipo(
       titulo: 'Novo tipo',
       textoBotao: 'Adicionar',
     );
 
-    if (!mounted || nome == null || nome.trim().isEmpty) return;
+    if (!mounted || dados == null || dados['name']!.trim().isEmpty) return;
 
     try {
       await _service.criarTipo(
         categoriaId: widget.categoria!['id'].toString(),
-        nome: nome.trim(),
+        nome: dados['name']!.trim(),
+        descricao: dados['description']!.trim().isEmpty
+            ? null
+            : dados['description']!.trim(),
       );
 
       await carregarTipos();
@@ -177,18 +179,22 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
   }
 
   Future<void> editarTipo(Map<String, dynamic> tipo) async {
-    final nome = await abrirDialogoTipo(
+    final dados = await abrirDialogoTipo(
       nomeInicial: tipo['name'].toString(),
+      descricaoInicial: tipo['description']?.toString() ?? '',
       titulo: 'Editar tipo',
       textoBotao: 'Salvar',
     );
 
-    if (!mounted || nome == null || nome.trim().isEmpty) return;
+    if (!mounted || dados == null || dados['name']!.trim().isEmpty) return;
 
     try {
       await _service.atualizarTipo(
         tipoId: tipo['id'].toString(),
-        nome: nome.trim(),
+        nome: dados['name']!.trim(),
+        descricao: dados['description']!.trim().isEmpty
+            ? null
+            : dados['description']!.trim(),
       );
 
       await carregarTipos();
@@ -270,6 +276,20 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
               decoration: const InputDecoration(
                 labelText: 'Nome da categoria',
                 border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            TextField(
+              controller: _descricaoController,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Descrição da categoria (opcional)',
+                hintText: 'Explique quais informações pertencem a esta categoria.',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
               ),
             ),
 
@@ -373,7 +393,11 @@ class _CategoriaFormularioState extends State<CategoriaFormulario> {
                     child: ListTile(
                       leading: const Icon(Icons.label_outline),
                       title: Text(tipo['name'].toString()),
-                      subtitle: const Text('Toque para gerenciar os campos'),
+                      subtitle: Text(
+                        (tipo['description']?.toString().trim().isNotEmpty ?? false)
+                            ? tipo['description'].toString()
+                            : 'Toque para gerenciar os campos',
+                      ),
                       onTap: () async {
                         await Navigator.push(
                           context,
@@ -413,11 +437,13 @@ class _DialogoTipo extends StatefulWidget {
   final String titulo;
   final String textoBotao;
   final String? nomeInicial;
+  final String? descricaoInicial;
 
   const _DialogoTipo({
     required this.titulo,
     required this.textoBotao,
     this.nomeInicial,
+    this.descricaoInicial,
   });
 
   @override
@@ -426,6 +452,7 @@ class _DialogoTipo extends StatefulWidget {
 
 class _DialogoTipoState extends State<_DialogoTipo> {
   late final TextEditingController _controller;
+  late final TextEditingController _descricaoController;
 
   @override
   void initState() {
@@ -434,11 +461,15 @@ class _DialogoTipoState extends State<_DialogoTipo> {
     _controller = TextEditingController(
       text: widget.nomeInicial ?? '',
     );
+    _descricaoController = TextEditingController(
+      text: widget.descricaoInicial ?? '',
+    );
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _descricaoController.dispose();
     super.dispose();
   }
 
@@ -446,13 +477,33 @@ class _DialogoTipoState extends State<_DialogoTipo> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.titulo),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(
-          labelText: 'Nome do tipo',
-          hintText: 'Ex.: Livro, Curso, Prova...',
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Nome do tipo',
+                hintText: 'Ex.: Livro, Curso, Prova...',
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _descricaoController,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Descrição do tipo (opcional)',
+                hintText: 'Explique que tipo de informação será armazenada.',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
         ),
       ),
       actions: [
@@ -464,9 +515,10 @@ class _DialogoTipoState extends State<_DialogoTipo> {
         ),
         FilledButton(
           onPressed: () {
-            Navigator.of(context).pop(
-              _controller.text.trim(),
-            );
+            Navigator.of(context).pop({
+              'name': _controller.text.trim(),
+              'description': _descricaoController.text.trim(),
+            });
           },
           child: Text(widget.textoBotao),
         ),

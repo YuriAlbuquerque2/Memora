@@ -6,6 +6,8 @@ import 'package:memora/screens/registro/registro.dart';
 import 'package:memora/screens/categorias/registros_categoria.dart';
 import 'package:memora/screens/registro/todos_registros.dart';
 import 'package:memora/screens/configuracoes/configuracoes.dart';
+import 'package:memora/screens/categorias/categoria_icone.dart';
+import 'package:memora/services/status_ia_service.dart';
 
 class TelaInicial extends StatefulWidget {
   final ThemeMode temaSelecionado;
@@ -23,6 +25,7 @@ class _TelaInicial extends State<TelaInicial> {
   List<Map<String, dynamic>> memorias = [];
   List<Map<String, dynamic>> categoriasPadroes = [];
   bool carregando = true;
+  bool carregandoCategorias = true;
   bool isSearchClicked = false;
   final TextEditingController _searchController = TextEditingController();
   String searchQuery = '';
@@ -32,29 +35,45 @@ class _TelaInicial extends State<TelaInicial> {
     super.initState();
     carregarCategoriasPadroes();
     carregarMemorias();
+    StatusIAService.instance.prepararModelos();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> carregarCategoriasPadroes() async {
     final userId = Supabase.instance.client.auth.currentUser?.id;
 
-    if (userId == null) return;
-
-    final categoriasCarregadas =
-        await CategoriasAutomaticas.lerCategoriasPadroes(userId);
-
-    setState(() {
-      categoriasPadroes = categoriasCarregadas;
-    });
+    if (userId == null) {
+      if (mounted) setState(() => carregandoCategorias = false);
+      return;
     }
+
+    try {
+      final categoriasCarregadas =
+          await CategoriasAutomaticas.lerCategoriasPadroes(userId);
+      if (!mounted) return;
+      setState(() => categoriasPadroes = categoriasCarregadas);
+    } catch (e) {
+      debugPrint('Erro ao carregar categorias da tela inicial: $e');
+    } finally {
+      if (mounted) setState(() => carregandoCategorias = false);
+    }
+  }
 
   Future<void> carregarMemorias() async {
     final user = supabase.auth.currentUser;
 
     if (user == null) {
+      if (mounted) setState(() => carregando = false);
       return;
     }
 
-    final registrosRecentes = await supabase
+    try {
+      final registrosRecentes = await supabase
     .from('memories')
     .select('''
       id,
@@ -68,16 +87,31 @@ class _TelaInicial extends State<TelaInicial> {
     ''')
     .eq('user_id', user.id)
     .order('updated_at', ascending: false)
-    .limit(2);
+    .limit(isSearchClicked && searchQuery.trim().isNotEmpty ? 500 : 2);
 
     if (!mounted) return;
 
-    setState(() {
-      memorias = List<Map<String, dynamic>>.from(registrosRecentes);
-    });
+      setState(() {
+        memorias = List<Map<String, dynamic>>.from(registrosRecentes);
+        carregando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => carregando = false);
+      debugPrint('Erro ao carregar memórias recentes: $e');
+    }
   }
 
   
+  List<Map<String, dynamic>> get memoriasFiltradas {
+    final termo = searchQuery.trim().toLowerCase();
+    if (termo.isEmpty) return memorias;
+    return memorias.where((m) =>
+      (m['content']?.toString().toLowerCase() ?? '').contains(termo) ||
+      ((m['categories'] as Map?)?['name']?.toString().toLowerCase() ?? '').contains(termo)
+    ).toList();
+  }
+
   Widget categoriaBotao(Map<String, dynamic> categoria) {
     return SizedBox(
       height: 55,
@@ -128,48 +162,7 @@ class _TelaInicial extends State<TelaInicial> {
     );
   }
 
-  IconData getCategoryIcon(String icon) {
-  switch (icon) {
-    case 'saude':
-      return Icons.local_hospital;
-
-    case 'carrinho_de_compras':
-      return Icons.shopping_cart;
-
-    case 'livro':
-      return Icons.book;
-
-    case 'lampada':
-      return Icons.lightbulb;
-    
-    case 'dinheiro':
-      return Icons.money;
-    
-    case 'casa':
-      return Icons.house;
-    
-    case 'maleta':
-      return Icons.work;
-    
-    case 'veiculo':
-      return Icons.fire_truck;
-
-    case 'aviao':
-      return Icons.airplanemode_active;
-
-    case 'prato':
-      return Icons.restaurant;
-
-    case 'televisao':
-      return Icons.tv;
-    
-    case 'geral':
-      return Icons.list;
-
-    default:
-      return Icons.folder;
-  }
-}
+  IconData getCategoryIcon(String? icon) => CategoriaIcone.obter(icon);
 
   String formatarData(String data) {
     final dataConvertida = DateTime.parse(data).toLocal();
@@ -199,11 +192,10 @@ class _TelaInicial extends State<TelaInicial> {
                   controller: _searchController,
                   onChanged: (value){
                     setState((){
-
                       searchQuery = value;
-                    }
-
-                    );
+                      carregando = true;
+                    });
+                    carregarMemorias();
                   },
                   decoration: InputDecoration(
                     hintText: 'Pesquisar...',
@@ -238,9 +230,11 @@ class _TelaInicial extends State<TelaInicial> {
                 isSearchClicked = !isSearchClicked;
                 if (!isSearchClicked) {
                   _searchController.clear();
-                 
+                  searchQuery = '';
+                  carregando = true;
                 }
               });
+              if (!isSearchClicked) carregarMemorias();
             },
             icon: Icon(
               isSearchClicked ? Icons.close : Icons.search,
@@ -348,18 +342,27 @@ class _TelaInicial extends State<TelaInicial> {
                             height: 30,
                           ),
 
-                          ElevatedButton(
-                                            onPressed: () {
-                                              Navigator.pushNamed(context, '/teste-ia');
-                                            },
-                                            child: const Text('Testar IA local'),
-                                          ),
-
-                          SizedBox(
-                            height: 30,
-                          ),
-
-
+                          if (isSearchClicked && searchQuery.trim().isNotEmpty) ...[
+                            Text('Resultados da pesquisa', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color)),
+                            if (carregando) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+                            if (!carregando && memoriasFiltradas.isEmpty) const Text('Nenhum registro encontrado.'),
+                            ...memoriasFiltradas.map((memoria) {
+                              final categoria = memoria['categories'] as Map?;
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(getCategoryIcon(categoria?['icon']?.toString())),
+                                title: Text(memoria['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                                subtitle: Text(categoria?['name']?.toString() ?? 'Sem categoria'),
+                                onTap: () async {
+                                  await Navigator.push(context, MaterialPageRoute(builder: (_) => TelaRegistro(temaSelecionado: widget.temaSelecionado, aoMudarTema: widget.aoMudarTema, memoryId: memoria['id'])));
+                                  await carregarMemorias();
+                                },
+                              );
+                            }),
+                          ] else ...[
+                          if (carregandoCategorias)
+                            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+                          else ...[
                           Center(
                             child: Text(
                               "Categorias",
@@ -457,6 +460,8 @@ class _TelaInicial extends State<TelaInicial> {
                             height: 15,
                           ),
 
+                          ],
+
                           Text(
                             "Recentes",
                             style: TextStyle(
@@ -470,7 +475,9 @@ class _TelaInicial extends State<TelaInicial> {
                             height: 5,
                           ),
 
-                          if (memorias.isEmpty) ...[
+                          if (carregando)
+                            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+                          else if (memorias.isEmpty) ...[
                             Text(
                               "Ainda não há registros.",
                               style: TextStyle(
@@ -515,32 +522,27 @@ class _TelaInicial extends State<TelaInicial> {
                                         crossAxisAlignment: CrossAxisAlignment.start,
 
                                         children: [
-                                          
-
                                           Row(
                                             mainAxisAlignment: MainAxisAlignment.start,
-
                                             children: [
-
                                               Icon(
                                                 getCategoryIcon(categoria['icon']),
                                                 size: 25,
                                               ),
-
-                                              SizedBox(
-                                                width: 12,
-                                              ),
-
-                                              Text(
-                                                memoria['content'],
-                                                style: TextStyle(
-                                                  fontSize: 20,
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Text(
+                                                  memoria['content']?.toString() ?? '',
+                                                  style: const TextStyle(
+                                                    fontSize: 20,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ],
                                           ),
+
                                           Text(
                                             '${categoria['name']} · ${formatarData(memoria['updated_at'])}',
                                             style: const TextStyle(
@@ -555,6 +557,7 @@ class _TelaInicial extends State<TelaInicial> {
                                 );
                               }
                             ),
+                          ],
                     ],
                   ),
                 ),
