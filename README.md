@@ -109,8 +109,6 @@ Os modelos de inteligência artificial precisam estar disponíveis no dispositiv
    flutter run
    ```
 
-> **Observação:** as credenciais e configurações privadas não devem ser publicadas no repositório. Utilize a configuração apropriada para o ambiente de desenvolvimento.
-
 ## Versão
 
 **Versão atual: 1.0.0**
