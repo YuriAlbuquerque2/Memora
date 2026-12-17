@@ -80,7 +80,7 @@ Os modelos de inteligência artificial precisam estar disponíveis no dispositiv
 1. Clone este repositório:
 
    ```bash
-   git clone https://github.com/SEU-USUARIO/Memora.git
+   git clone https://github.com/YuriAlbuquerque2/Memora.git
    ```
 
 2. Entre no diretório do projeto:
