@@ -13,8 +13,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'https://yseqvbbrcihjxlgwdhsw.supabase.co',
-    publishableKey: 'sb_publishable_1hHOXT3DbrfqJoWVhYumCA_sCeNOrx_',
+    url: '',
+    publishableKey: '',
   );
 
   await NotificacaoService.inicializar();
